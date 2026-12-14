@@ -44,6 +44,8 @@ import com.limelight.ui.ExternalControllerView;
 import com.limelight.ui.GameGestures;
 import com.limelight.ui.StreamContainer;
 import com.limelight.utils.Dialog;
+import com.limelight.span.SpanGuard;
+import com.limelight.span.SpanSession;
 import com.limelight.utils.ExternalDisplayControlActivity;
 import com.limelight.utils.MouseModeOption;
 import com.limelight.utils.PanZoomHandler;
@@ -219,6 +221,10 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
     private float lastAbsTouchDownX, lastAbsTouchDownY;
 
     private boolean quitOnStop = false;
+
+    // SPAN: null khi chạy như Artemis gốc
+    private SpanSession span;
+    private SpanGuard spanGuard;
     private boolean isHidingOverlays;
     private boolean floatingButtonShown;
     private boolean overlayToggleZoomButtonShown;
@@ -352,6 +358,12 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
 
         // Read the stream preferences
         prefConfig = PreferenceConfiguration.readPreferences(this);
+        span = SpanSession.from(getIntent());
+        if (span != null) {
+            span.applyTo(prefConfig, this);
+            spanGuard = SpanGuard.attach(this);
+            quitOnStop = true;
+        }
         tombstonePrefs = Game.this.getSharedPreferences("DecoderTombstone", 0);
 
         if (prefConfig.fullScreen) {
@@ -401,6 +413,7 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M
                 && onExternelDisplay
                 && prefConfig.renderMode == 0 // For 3D we want to maintain configured resolution
+                && span == null // SPAN: độ phân giải và FPS do preset quyết định
         ) {
             Display.Mode currentMode = currentDisplay.getMode();
             displayWidth = currentMode.getPhysicalWidth();
@@ -1456,6 +1469,12 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
         WindowManager.LayoutParams windowLayoutParams = getWindow().getAttributes();
         float displayRefreshRate;
 
+        // SPAN: giữ nguyên chế độ của màn ngoài; đổi tần số quét qua MST có thể làm mất hình
+        if (span != null) {
+            desiredRefreshRate = currentDisplay.getMode().getRefreshRate();
+            return desiredRefreshRate;
+        }
+
         // On M, we can explicitly set the optimal display mode
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
             Display.Mode bestMode = currentDisplay.getMode();
@@ -1703,6 +1722,9 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
         super.onDestroy();
 
         instance = null;
+        if (spanGuard != null) {
+            spanGuard.detach();
+        }
         timerHandler.removeCallbacksAndMessages(null);
 
         if (prefConfig.enableFullExDisplay) handleDisplayRemoved();

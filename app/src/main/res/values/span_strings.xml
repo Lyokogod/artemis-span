@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Chuỗi và lựa chọn riêng của Artemis Span. Để tiếng Việt ở mọi ngôn ngữ hệ thống. -->
+<resources>
+    <string name="span_name" translatable="false">Artemis Span</string>
+    <string name="span_preparing">Đang chuẩn bị phiên Windows…</string>
+    <string name="span_ok">Màn %1$d, toàn màn %2$s</string>
+    <string name="span_no_display">Không thấy màn ngoài nào. Cắm lại Wavlink rồi thử lại.</string>
+    <string name="span_launch_failed">Không mở được trên màn ngoài: %1$s</string>
+    <string name="span_wrong_display">ZUI mở app sai màn (cần %1$d, thực tế %2$d). Rút/cắm lại Wavlink rồi thử lại.</string>
+    <string name="span_not_fullscreen">ZUI không cho toàn màn (màn %1$d, cửa sổ %2$s). Rút/cắm lại Wavlink rồi thử lại.</string>
+    <string name="span_display_removed">Màn ngoài đã ngắt, phiên đã dừng.</string>
+
+    <string name="span_status_title">Lần chạy gần nhất</string>
+    <string name="span_status_none">chưa chạy lần nào</string>
+    <string name="span_enable_title">Tự chạy trên màn ngoài</string>
+    <string name="span_enable_summary">Có cắm màn ngoài thì mở Windows toàn màn trên đó, để trống màn tablet. Tắt để chạy như Artemis gốc.</string>
+    <string name="span_main_title">Màn chính</string>
+    <string name="span_main_summary">Hiện tại: %s. Nên chọn màn có thanh tác vụ của tablet.</string>
+    <string name="span_fps_title">Số khung hình mỗi giây</string>
+    <string name="span_bitrate_title">Băng thông</string>
+
+    <string-array name="span_main_names">
+        <item>Trái</item>
+        <item>Phải</item>
+    </string-array>
+    <string-array name="span_main_values" translatable="false">
+        <item>left</item>
+        <item>right</item>
+    </string-array>
+    <string-array name="span_fps_names" translatable="false">
+        <item>30</item>
+        <item>60</item>
+    </string-array>
+    <string-array name="span_bitrate_names" translatable="false">
+        <item>10 Mbps</item>
+        <item>15 Mbps</item>
+        <item>20 Mbps</item>
+        <item>30 Mbps</item>
+        <item>40 Mbps</item>
+    </string-array>
+    <string-array name="span_bitrate_values" translatable="false">
+        <item>10</item>
+        <item>15</item>
+        <item>20</item>
+        <item>30</item>
+        <item>40</item>
+    </string-array>
+
+    <style name="SpanLauncherTheme" parent="@android:style/Theme.Translucent.NoTitleBar" />
+</resources>

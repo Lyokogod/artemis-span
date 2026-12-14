@@ -23,6 +23,7 @@ import com.limelight.nvstream.http.NvApp;
 import com.limelight.nvstream.http.NvHTTP;
 import com.limelight.nvstream.jni.MoonBridge;
 import com.limelight.preferences.PreferenceConfiguration;
+import com.limelight.span.SpanLauncher;
 
 import org.xmlpull.v1.XmlPullParserException;
 
@@ -121,6 +122,12 @@ public class ServerHelper {
             }
         } catch (CertificateEncodingException e) {
             e.printStackTrace();
+        }
+
+        // SPAN: có màn ngoài thì đi qua SpanLauncher
+        Intent spanIntent = SpanLauncher.wrapIfNeeded(parent, gameIntent);
+        if (spanIntent != null) {
+            return spanIntent;
         }
 
         if (prefConfig.enableFullExDisplay) {

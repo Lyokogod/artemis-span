@@ -5,6 +5,47 @@
     app:iconSpaceReserved="false">
 
     <PreferenceCategory
+        android:key="category_span_settings"
+        android:title="@string/span_name"
+        app:iconSpaceReserved="false">
+        <com.limelight.span.SpanStatusPreference
+            android:key="span_status"
+            android:selectable="false"
+            android:title="@string/span_status_title"
+            app:iconSpaceReserved="false" />
+        <CheckBoxPreference
+            android:defaultValue="true"
+            android:key="checkbox_span_enable"
+            android:summary="@string/span_enable_summary"
+            android:title="@string/span_enable_title"
+            app:iconSpaceReserved="false" />
+        <ListPreference
+            android:defaultValue="left"
+            android:entries="@array/span_main_names"
+            android:entryValues="@array/span_main_values"
+            android:key="list_span_main_side"
+            android:summary="@string/span_main_summary"
+            android:title="@string/span_main_title"
+            app:iconSpaceReserved="false" />
+        <ListPreference
+            android:defaultValue="30"
+            android:entries="@array/span_fps_names"
+            android:entryValues="@array/span_fps_names"
+            android:key="list_span_fps"
+            android:summary="%s"
+            android:title="@string/span_fps_title"
+            app:iconSpaceReserved="false" />
+        <ListPreference
+            android:defaultValue="20"
+            android:entries="@array/span_bitrate_names"
+            android:entryValues="@array/span_bitrate_values"
+            android:key="list_span_bitrate_mbps"
+            android:summary="%s"
+            android:title="@string/span_bitrate_title"
+            app:iconSpaceReserved="false" />
+    </PreferenceCategory>
+
+    <PreferenceCategory
         android:key="category_video_settings"
         android:title="@string/category_video_settings"
         app:initialExpandedChildrenCount="3"
