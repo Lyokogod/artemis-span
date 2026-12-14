@@ -47,3 +47,9 @@ app/.externalNativeBuild/
 
 # agent files
 AGENTS.md
+
+# Khóa ký: không bao giờ đưa vào repo
+*.jks
+*.keystore
+*.p12
+*.b64

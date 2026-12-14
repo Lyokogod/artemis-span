@@ -1,0 +1,79 @@
+# Phát hành: đẩy tag vX.Y.Z -> build, ký bằng keystore trong GitHub Secrets, tạo GitHub Release.
+# Ghi chú phát hành bắt buộc có ở span/release-notes/<tag>.md.
+# Chỉ dùng action chính chủ của GitHub vì job này đọc khóa ký.
+name: release
+
+on:
+  push:
+    tags: ['v[0-9]+.[0-9]+.[0-9]+']
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: recursive
+          persist-credentials: false
+
+      - name: Kiểm ghi chú, secrets và tính số phiên bản
+        env:
+          KEYSTORE_B64: ${{ secrets.SPAN_KEYSTORE_B64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.SPAN_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.SPAN_KEY_ALIAS }}
+        run: |
+          test -s "span/release-notes/$GITHUB_REF_NAME.md" || { echo "::error::Thiếu span/release-notes/$GITHUB_REF_NAME.md"; exit 1; }
+          for v in KEYSTORE_B64 KEYSTORE_PASSWORD KEY_ALIAS; do
+            test -n "${!v}" || { echo "::error::Thiếu secret SPAN_$v"; exit 1; }
+          done
+          VER="${GITHUB_REF_NAME#v}"
+          IFS=. read -r MA MI PA <<< "$VER"
+          if [ "$MI" -gt 99 ] || [ "$PA" -gt 99 ]; then echo "::error::minor/patch tối đa 99"; exit 1; fi
+          echo "SPAN_VERSION_NAME=$VER" >> "$GITHUB_ENV"
+          echo "SPAN_VERSION_CODE=$((10#$MA * 10000 + 10#$MI * 100 + 10#$PA))" >> "$GITHUB_ENV"
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Cài NDK đúng phiên bản của dự án
+        run: |
+          NDK=$(sed -n 's/.*ndkVersion "\(.*\)".*/\1/p' app/build.gradle)
+          SM="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          (yes || true) | "$SM" --licenses > /dev/null || true
+          "$SM" "ndk;$NDK" "platforms;android-36"
+
+      - name: Build bản phát hành (đã ký)
+        env:
+          KEYSTORE_B64: ${{ secrets.SPAN_KEYSTORE_B64 }}
+          SPAN_KEYSTORE_PASSWORD: ${{ secrets.SPAN_KEYSTORE_PASSWORD }}
+          SPAN_KEY_ALIAS: ${{ secrets.SPAN_KEY_ALIAS }}
+        run: |
+          export SPAN_KEYSTORE_FILE="$RUNNER_TEMP/span.keystore"
+          trap 'rm -f "$SPAN_KEYSTORE_FILE"' EXIT
+          printf '%s' "$KEYSTORE_B64" | base64 -di > "$SPAN_KEYSTORE_FILE"
+          ./gradlew --no-daemon :app:assembleNonRoot_gameRelease
+
+      - name: Kiểm chữ ký và tên gói
+        run: |
+          BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          SRC=$(ls app/build/outputs/apk/nonRoot_game/release/*arm64-v8a*.apk)
+          "$BT/apksigner" verify --print-certs "$SRC"
+          "$BT/aapt2" dump badging "$SRC" | head -1 | tee /tmp/badging
+          grep -q "name='com.limelight.noir.span'" /tmp/badging
+          mkdir -p dist
+          cp "$SRC" "dist/artemis-span-$SPAN_VERSION_NAME-arm64-v8a.apk"
+
+      - name: Tạo GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" dist/*.apk \
+            --repo "$GITHUB_REPOSITORY" --verify-tag \
+            --title "Artemis Span $SPAN_VERSION_NAME" \
+            --notes-file "span/release-notes/$GITHUB_REF_NAME.md"

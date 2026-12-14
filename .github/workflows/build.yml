@@ -1,0 +1,49 @@
+# Kiểm lỗi biên dịch mỗi lần đẩy code lên nhánh span. Không ký, không phát hành.
+name: build
+
+on:
+  push:
+    branches: [span]
+  pull_request:
+    branches: [span]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: recursive
+          persist-credentials: false
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: gradle
+
+      - name: Cài NDK đúng phiên bản của dự án
+        run: |
+          NDK=$(sed -n 's/.*ndkVersion "\(.*\)".*/\1/p' app/build.gradle)
+          SM="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          (yes || true) | "$SM" --licenses > /dev/null || true
+          "$SM" "ndk;$NDK" "platforms;android-36"
+
+      - name: Build debug + release (release chưa ký)
+        run: ./gradlew --no-daemon :app:assembleNonRoot_gameDebug :app:assembleNonRoot_gameRelease
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: apk-debug-arm64
+          path: app/build/outputs/apk/nonRoot_game/debug/*arm64-v8a*.apk
+          if-no-files-found: error
+          retention-days: 7
