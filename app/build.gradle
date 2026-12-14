@@ -11,8 +11,10 @@ android {
         minSdk 21
         targetSdk 34
 
-        versionName "20.2.6"
-        versionCode = 57
+        // Artemis Span đánh số riêng; workflow release truyền số theo tag.
+        // Gốc: Artemis 20.2.6 (57)
+        versionName System.getenv("SPAN_VERSION_NAME") ?: "0.0.0-dev"
+        versionCode = (System.getenv("SPAN_VERSION_CODE") ?: "1").toInteger()
 
         // Generate native debug symbols to allow Google Play to symbolicate our native crashes
         ndk.debugSymbolLevel = 'FULL'
@@ -54,7 +56,7 @@ android {
 
             resValue "string",
                     "obtainium_app_url",
-                    "https://apps.obtainium.imranr.dev/redirect?r=obtainium://app/%7B%22id%22%3A%22com.limelight.noir%22%2C%22url%22%3A%22https%3A%2F%2Fgithub.com%2FClassicOldSong%2Fmoonlight-android%22%2C%22author%22%3A%22ClassicOldSong%22%2C%22name%22%3A%22Artemis%22%2C%22additionalSettings%22%3A%22%7B%5C%22apkFilterRegEx%5C%22%3A%5C%22nonRoot%5C%22%2C%5C%22matchGroutToUse%5C%22%3A%5C%22%241%5C%22%2C%5C%22versionExtractionRegEx%5C%22%3A%5C%22v(.%2B)%5C%22%7D%22%7D"
+                    "https://apps.obtainium.imranr.dev/redirect?r=obtainium://app/%7B%22id%22%3A%22com.limelight.noir.span%22%2C%22url%22%3A%22https%3A%2F%2Fgithub.com%2FLyokogod%2Fartemis-span%22%2C%22author%22%3A%22Lyokogod%22%2C%22name%22%3A%22Artemis%20Span%22%7D"
 
             applicationId "com.limelight"
             dimension "root"
@@ -93,10 +95,23 @@ android {
         }
     }
 
+    signingConfigs {
+        span {
+            def ksFile = System.getenv("SPAN_KEYSTORE_FILE")
+            if (ksFile) {
+                storeFile file(ksFile)
+                storePassword System.getenv("SPAN_KEYSTORE_PASSWORD")
+                keyAlias System.getenv("SPAN_KEY_ALIAS")
+                // PKCS12: mật khẩu khóa trùng mật khẩu keystore
+                keyPassword System.getenv("SPAN_KEYSTORE_PASSWORD")
+            }
+        }
+    }
+
     buildTypes {
         debug {
-            applicationIdSuffix ".noirdebug"
-            resValue "string", "app_label", "Diana"
+            applicationIdSuffix ".noir.span.debug"
+            resValue "string", "app_label", "Artemis Span (Debug)"
             resValue "string", "app_label_root", "Diana (Root)"
             resValue "string", "app_label_game", "Diana (Game)"
 
@@ -134,8 +149,12 @@ android {
             // is to please change the applicationId before you publish.
             //
             // TL;DR: Leave the following line alone!
-            applicationIdSuffix ".noir"
-            resValue "string", "app_label", "Artemis"
+            applicationIdSuffix ".noir.span"
+            // Không có khóa thì để APK chưa ký (CI kiểm lỗi)
+            if (System.getenv("SPAN_KEYSTORE_FILE")) {
+                signingConfig signingConfigs.span
+            }
+            resValue "string", "app_label", "Artemis Span"
             resValue "string", "app_label_root", "Artemis (Root)"
             resValue "string", "app_label_game", "Artemis (Game)"
 
@@ -154,7 +173,7 @@ android {
         abi {
             enable true
             reset()
-            include "x86", "x86_64", "armeabi-v7a", "arm64-v8a"
+            include "arm64-v8a"
         }
     }
 

@@ -1,3 +1,10 @@
+# Artemis Span
+
+> Bản sửa đổi của [Artemis](https://github.com/ClassicOldSong/moonlight-android) (GPL-3.0), do Lyokogod duy trì từ 12/2026 trên nhánh `span`.
+> Mục tiêu: trải một phiên Windows 3840×1080 lên 2 màn ngoài của tablet Android.
+> Không phải bản chính thức của Artemis hay Moonlight; lỗi của bản này xin báo ở repo này.
+> *Modified version of Artemis: spans one stream across two external displays.*
+
 # Artemis Android
 
 Previously named Moonlight Noir
