@@ -19,6 +19,12 @@
             android:summary="@string/span_enable_summary"
             android:title="@string/span_enable_title"
             app:iconSpaceReserved="false" />
+        <CheckBoxPreference
+            android:defaultValue="true"
+            android:key="checkbox_span_two_screens"
+            android:summary="@string/span_two_summary"
+            android:title="@string/span_two_title"
+            app:iconSpaceReserved="false" />
         <ListPreference
             android:defaultValue="left"
             android:entries="@array/span_main_names"
@@ -36,12 +42,18 @@
             android:title="@string/span_fps_title"
             app:iconSpaceReserved="false" />
         <ListPreference
-            android:defaultValue="20"
+            android:defaultValue="15"
             android:entries="@array/span_bitrate_names"
             android:entryValues="@array/span_bitrate_values"
-            android:key="list_span_bitrate_mbps"
+            android:key="list_span_bitrate_per_screen"
             android:summary="%s"
             android:title="@string/span_bitrate_title"
+            app:iconSpaceReserved="false" />
+        <CheckBoxPreference
+            android:defaultValue="true"
+            android:key="checkbox_span_diag"
+            android:summary="@string/span_diag_summary"
+            android:title="@string/span_diag_title"
             app:iconSpaceReserved="false" />
     </PreferenceCategory>
 

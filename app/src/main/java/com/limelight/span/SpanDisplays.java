@@ -31,4 +31,15 @@ public final class SpanDisplays {
     public static Display main(List<Display> external, SpanPrefs prefs) {
         return external.get(prefs.mainOnRight ? external.size() - 1 : 0);
     }
+
+    /**
+     * Phiên 2 màn: [màn hiện nửa trái, màn hiện nửa phải], lấy 2 màn đầu của external().
+     * Mặc định màn id nhỏ ở bên trái; cài đặt "Màn chính" = Phải thì đảo lại.
+     * Game (giữ chuột, bàn phím) luôn chạy ở màn nửa trái.
+     */
+    public static Display[] pair(List<Display> external, SpanPrefs prefs) {
+        Display a = external.get(0);
+        Display b = external.get(1);
+        return prefs.mainOnRight ? new Display[]{b, a} : new Display[]{a, b};
+    }
 }

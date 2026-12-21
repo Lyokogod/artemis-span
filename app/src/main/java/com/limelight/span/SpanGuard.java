@@ -17,39 +17,125 @@ import android.widget.Toast;
 import com.limelight.Game;
 import com.limelight.LimeLog;
 import com.limelight.R;
+import com.limelight.ui.StreamContainer;
 
 import java.text.SimpleDateFormat;
 import java.util.Date;
 import java.util.Locale;
 
-/** Đi theo một Game đang chạy Span: kiểm đúng màn + toàn màn sau khi mở, dừng gọn khi rút màn. */
+/**
+ * Đi theo một Game đang chạy Span: kiểm đúng màn + toàn màn sau khi mở, dừng gọn khi rút màn.
+ * Ở preset 2 màn còn giữ bộ vẽ {@link SpanRenderer}, màn phụ, dòng nhắc giữ/nhả chuột và số đo.
+ */
 @TargetApi(Build.VERSION_CODES.R)
 public final class SpanGuard implements DisplayManager.DisplayListener {
     private static final long CHECK_DELAY_MS = 1500;
 
+    private static SpanGuard active;
+
     private final Activity activity;
+    private final SpanSession session;
     private final int displayId;
+    private final int rightDisplayId;
     private final DisplayManager displayManager;
     private final Handler handler = new Handler(Looper.getMainLooper());
     private boolean askedFullscreen = false;
 
-    private SpanGuard(Activity activity) {
+    private SpanRenderer renderer;
+    private SpanHud hud;
+    private Runnable regrabAction;
+    private boolean grabbed = true;
+    private boolean focused = true;
+
+    private SpanGuard(Activity activity, SpanSession session) {
         this.activity = activity;
+        this.session = session;
         this.displayId = activity.getIntent().getIntExtra(Game.EXTRA_DISPLAY_ID, Display.DEFAULT_DISPLAY);
+        this.rightDisplayId = activity.getIntent().getIntExtra(SpanSession.EXTRA_RIGHT_DISPLAY, Display.INVALID_DISPLAY);
         this.displayManager = (DisplayManager) activity.getSystemService(Context.DISPLAY_SERVICE);
     }
 
-    public static SpanGuard attach(Activity activity) {
-        SpanGuard guard = new SpanGuard(activity);
+    /** Gọi trong Game.onCreate, sau khi đọc cài đặt. */
+    public static SpanGuard attach(Activity activity, SpanSession session) {
+        SpanGuard guard = new SpanGuard(activity, session);
+        active = guard;
+        if (session.isTwoScreens()) {
+            guard.renderer = SpanRenderer.start(session.streamWidth(), SpanSession.HEIGHT);
+            if (guard.renderer.inputSurface() == null) {
+                // Không dựng được GL: báo rõ thay vì chạy ra màn đen
+                guard.renderer.release();
+                guard.renderer = null;
+                guard.handler.post(() -> guard.stop(activity.getString(R.string.span_gl_failed)));
+            }
+        }
         guard.displayManager.registerDisplayListener(guard, guard.handler);
         guard.handler.postDelayed(guard::check, CHECK_DELAY_MS);
         return guard;
     }
 
+    /** Gọi ngay sau StreamContainer.init. regrab: hàm giữ lại chuột + bàn phím của Game. */
+    public void bindStream(StreamContainer container, Runnable regrab) {
+        this.regrabAction = regrab;
+        if (renderer != null) {
+            container.setSpanRenderer(renderer, SpanRenderer.LEFT);
+        }
+        hud = SpanHud.attach(activity, SpanRenderer.LEFT);
+        SpanHud.startDiagnostics(session.isTwoScreens() && SpanPrefs.read(activity).diagnostics);
+        updateHint();
+    }
+
     public void detach() {
         displayManager.unregisterDisplayListener(this);
         handler.removeCallbacksAndMessages(null);
+        SpanHud.stopDiagnostics();
+        SpanHud.setHint(null);
+        if (hud != null) {
+            hud.detach();
+        }
+        if (renderer != null) {
+            String summary = SpanHud.summary(renderer);
+            LimeLog.info("Span: session summary: " + summary);
+            saveResult(activity, "last_summary", summary);
+            renderer.release();
+            renderer = null;
+        }
+        SpanSecondaryActivity.finishCurrent();
+        if (active == this) {
+            active = null;
+        }
         SpanSession.markExit();
+    }
+
+    /** Game báo mỗi khi giữ/nhả chuột hoặc được/mất focus. */
+    public void onInputState(boolean grabbed, boolean focused) {
+        this.grabbed = grabbed;
+        this.focused = focused;
+        updateHint();
+    }
+
+    private void updateHint() {
+        if (!grabbed) {
+            SpanHud.setHint(activity.getString(R.string.span_hint_released));
+        } else if (!focused) {
+            SpanHud.setHint(activity.getString(R.string.span_hint_unfocused));
+        } else {
+            SpanHud.setHint(null);
+        }
+    }
+
+    /** Bấm vào màn phụ: đưa Game lên trước và giữ lại chuột, bàn phím. */
+    static void requestRegrab() {
+        SpanGuard g = active;
+        if (g == null || g.activity.isFinishing()) {
+            return;
+        }
+        if (!g.activity.hasWindowFocus()) {
+            ActivityManager am = (ActivityManager) g.activity.getSystemService(Context.ACTIVITY_SERVICE);
+            am.moveTaskToFront(g.activity.getTaskId(), 0);
+        }
+        if (!g.grabbed && g.regrabAction != null) {
+            g.regrabAction.run();
+        }
     }
 
     private void check() {
@@ -79,13 +165,37 @@ public final class SpanGuard implements DisplayManager.DisplayListener {
         }
 
         // Giữ chuột và bàn phím chỉ chạy khi cửa sổ này có focus
-        boolean focused = activity.hasWindowFocus();
-        if (!focused) {
+        boolean hasFocus = activity.hasWindowFocus();
+        if (!hasFocus) {
             ActivityManager am = (ActivityManager) activity.getSystemService(Context.ACTIVITY_SERVICE);
             am.moveTaskToFront(activity.getTaskId(), 0);
         }
-        report(activity, activity.getString(R.string.span_ok, actualId, size)
-                + (askedFullscreen ? " [F2]" : "") + (focused ? "" : " [F0]"));
+        String message = activity.getString(R.string.span_ok, actualId, size)
+                + (askedFullscreen ? " [F2]" : "") + (hasFocus ? "" : " [F0]");
+        if (session.isTwoScreens()) {
+            message = activity.getString(R.string.span_left_prefix) + " " + message + "; " + checkSecondary();
+        }
+        report(activity, message);
+    }
+
+    /** Màn phụ: có mở không, đúng màn không, có toàn màn không. Chỉ báo, không dừng phiên. */
+    private String checkSecondary() {
+        SpanSecondaryActivity s = SpanSecondaryActivity.current();
+        if (s == null || s.isFinishing()) {
+            return activity.getString(R.string.span_right_missing);
+        }
+        Display d = s.getDisplay();
+        int id = d != null ? d.getDisplayId() : Display.INVALID_DISPLAY;
+        View decor = s.getWindow().getDecorView();
+        String text = activity.getString(R.string.span_right_prefix) + " "
+                + activity.getString(R.string.span_ok, id, decor.getWidth() + "×" + decor.getHeight());
+        if (id != rightDisplayId) {
+            text += " [R" + rightDisplayId + "]";
+        }
+        if (s.isInMultiWindowMode()) {
+            text += " [RW]";
+        }
+        return text;
     }
 
     @TargetApi(Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
@@ -115,11 +225,14 @@ public final class SpanGuard implements DisplayManager.DisplayListener {
 
     /** Báo trên màn tablet và lưu lại để xem ở mục "Lần chạy gần nhất" trong cài đặt. */
     static void report(Context context, String message) {
+        saveResult(context, "last_result", message);
+        Toast.makeText(context.getApplicationContext(), message, Toast.LENGTH_LONG).show();
+    }
+
+    private static void saveResult(Context context, String key, String message) {
         LimeLog.info("Span: " + message);
-        Context app = context.getApplicationContext();
         String time = new SimpleDateFormat("dd/MM HH:mm:ss", Locale.US).format(new Date());
-        state(app).edit().putString("last_result", time + " — " + message).apply();
-        Toast.makeText(app, message, Toast.LENGTH_LONG).show();
+        state(context.getApplicationContext()).edit().putString(key, time + " — " + message).apply();
     }
 
     static SharedPreferences state(Context context) {
@@ -128,7 +241,7 @@ public final class SpanGuard implements DisplayManager.DisplayListener {
 
     @Override
     public void onDisplayRemoved(int removedId) {
-        if (removedId == displayId && !activity.isFinishing()) {
+        if ((removedId == displayId || removedId == rightDisplayId) && !activity.isFinishing()) {
             stop(activity.getString(R.string.span_display_removed));
         }
     }

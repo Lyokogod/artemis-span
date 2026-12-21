@@ -361,7 +361,7 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
         span = SpanSession.from(getIntent());
         if (span != null) {
             span.applyTo(prefConfig, this);
-            spanGuard = SpanGuard.attach(this);
+            spanGuard = SpanGuard.attach(this, span);
             quitOnStop = true;
         }
         tombstonePrefs = Game.this.getSharedPreferences("DecoderTombstone", 0);
@@ -471,6 +471,9 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
         // Listen for non-touch events on the game surface
         streamContainer = findViewById(R.id.streamContainer);
         streamContainer.init(this, prefConfig);
+        if (spanGuard != null) {
+            spanGuard.bindStream(streamContainer, () -> setInputGrabState(true));
+        }
         streamContainer.setOnGenericMotionListener(this);
         streamContainer.setOnKeyListener(this);
         streamContainer.setInputCallbacks(this);
@@ -909,6 +912,9 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
             if (streamSurfaceView != null) {
                 // Avoid resizes/glitches that break the compositor
                 int vw = (prefConfig != null && prefConfig.width > 0) ? prefConfig.width : displayWidth;
+                if (span != null) {
+                    vw = span.surfaceWidth(); // SPAN: Surface của Game là một màn, kể cả khi stream 2 màn
+                }
                 int vh = (prefConfig != null && prefConfig.height > 0) ? prefConfig.height : displayHeight;
                 try { streamSurfaceView.getHolder().setFixedSize(vw, vh); } catch (Throwable ignored) {}
                 try { streamSurfaceView.setZOrderOnTop(false); } catch (Throwable ignored) {}
@@ -1423,6 +1429,9 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
         // With Android native pointer capture, capture is lost when focus is lost,
         // so it must be requested again when focus is regained.
         inputCaptureProvider.onWindowFocusChanged(hasFocus);
+        if (spanGuard != null) {
+            spanGuard.onInputState(grabbedInput, hasFocus);
+        }
     }
 
     private boolean isRefreshRateEqualMatch(float refreshRate) {
@@ -1902,6 +1911,9 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
         setMetaKeyCaptureState(grab);
 
         grabbedInput = grab;
+        if (spanGuard != null) {
+            spanGuard.onInputState(grab, hasWindowFocus());
+        }
     }
 
     private final Runnable toggleGrab = new Runnable() {
@@ -1970,6 +1982,7 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
                 switch (specialKeyCode) {
                     // Toggle input grab
                     case KeyEvent.KEYCODE_Z:
+                    case KeyEvent.KEYCODE_M: // SPAN: Ctrl+Alt+Shift+M (chỉ nhận ở phiên Span, xem bên dưới)
                         Handler h = getWindow().getDecorView().getHandler();
                         if (h != null) {
                             h.postDelayed(toggleGrab, 250);
@@ -2009,6 +2022,11 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
                 (KeyboardPacket.MODIFIER_CTRL | KeyboardPacket.MODIFIER_ALT | KeyboardPacket.MODIFIER_SHIFT) &&
                 (down && nonModifierKeyCode != KeyEvent.KEYCODE_UNKNOWN)) {
             switch (androidKeyCode) {
+                case KeyEvent.KEYCODE_M:
+                    if (span == null) {
+                        return false;
+                    }
+                    // SPAN: nhả/giữ chuột và bàn phím, như Z
                 case KeyEvent.KEYCODE_Z:
                 case KeyEvent.KEYCODE_Q:
                 case KeyEvent.KEYCODE_C:
@@ -2793,6 +2811,12 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
     public boolean handleMotionEvent(View view, MotionEvent event) {
         // Pass through mouse/touch/joystick input if we're not grabbing
         if (!grabbedInput) {
+            // SPAN: bấm vào màn ngoài khi đã nhả thì giữ lại chuột và bàn phím
+            if (span != null && (event.getActionMasked() == MotionEvent.ACTION_DOWN
+                    || event.getActionMasked() == MotionEvent.ACTION_BUTTON_PRESS)) {
+                setInputGrabState(true);
+                return true;
+            }
             return false;
         }
 

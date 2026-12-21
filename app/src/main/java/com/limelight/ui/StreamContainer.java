@@ -16,6 +16,7 @@ import android.widget.FrameLayout;
 import com.limelight.Game;
 import com.limelight.LimeLog;
 import com.limelight.preferences.PreferenceConfiguration;
+import com.limelight.span.SpanRenderer;
 import com.limelight.utils.Stereo3DRenderer;
 
 /**
@@ -54,6 +55,10 @@ public class StreamContainer extends FrameLayout implements SurfaceHolder.Callba
     private boolean fillDisplay = false;
 
     private boolean isSurfaceReady = false;
+
+    // SPAN: phiên 2 màn. Bộ giải mã ghi vào SpanRenderer; SurfaceView của Game chỉ là nơi hiện một nửa.
+    private SpanRenderer spanRenderer;
+    private int spanSlot;
 
     public StreamContainer(Context context, AttributeSet attrs) {
         super(context, attrs);
@@ -201,6 +206,11 @@ public class StreamContainer extends FrameLayout implements SurfaceHolder.Callba
         };
     }
 
+    public void setSpanRenderer(SpanRenderer renderer, int slot) {
+        this.spanRenderer = renderer;
+        this.spanSlot = slot;
+    }
+
     public void setOnSurfaceAvailable(Runnable callback) {
         this.onSurfaceAvailable = callback;
         if (isSurfaceReady && onSurfaceAvailable != null) {
@@ -238,7 +248,12 @@ public class StreamContainer extends FrameLayout implements SurfaceHolder.Callba
     }
     @Override
     public void surfaceChanged(SurfaceHolder holder, int format, int width, int height) {
-        if (renderMode == StreamMode.MODE_2D && width > 0 && height > 0) {
+        if (spanRenderer != null && width > 0 && height > 0) {
+            SpanRenderer.publish(spanSlot, holder.getSurface());
+            mCurrentSurface = spanRenderer.inputSurface();
+            notifySurfaceReady();
+        }
+        else if (renderMode == StreamMode.MODE_2D && width > 0 && height > 0) {
             mCurrentSurface = holder.getSurface();
             notifySurfaceReady();
         }
@@ -247,7 +262,11 @@ public class StreamContainer extends FrameLayout implements SurfaceHolder.Callba
     }
     @Override
     public void surfaceDestroyed(SurfaceHolder holder) {
-        if (renderMode == StreamMode.MODE_2D) {
+        if (spanRenderer != null) {
+            // Gỡ khỏi luồng GL trước khi Surface bị hủy; Surface vào của bộ giải mã vẫn còn
+            SpanRenderer.publish(spanSlot, null);
+        }
+        else if (renderMode == StreamMode.MODE_2D) {
             isSurfaceReady = false;
             mCurrentSurface = null;
         } else if (mStereoRenderer != null) {

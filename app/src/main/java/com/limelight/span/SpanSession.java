@@ -11,6 +11,9 @@ import com.limelight.preferences.PreferenceConfiguration;
 public final class SpanSession {
     static final String EXTRA_PRESET = "SpanPreset";
     static final int PRESET_ONE = 1;
+    static final int PRESET_TWO = 2;
+    /** Id màn hiện nửa phải (chỉ preset 2 màn). */
+    static final String EXTRA_RIGHT_DISPLAY = "SpanRightDisplay";
 
     static final int HALF_WIDTH = 1920;
     static final int HEIGHT = 1080;
@@ -34,14 +37,24 @@ public final class SpanSession {
         return HALF_WIDTH * preset;
     }
 
+    /** Kích thước Surface của Game: luôn một màn 1920 (ở preset 2 màn, Game chỉ hiện nửa trái). */
+    public int surfaceWidth() {
+        return HALF_WIDTH;
+    }
+
+    public boolean isTwoScreens() {
+        return preset == PRESET_TWO;
+    }
+
     /** Ghi đè cài đặt stream cho phiên này (chỉ trong bộ nhớ, không lưu). */
     public void applyTo(PreferenceConfiguration config, Context context) {
         SpanPrefs prefs = SpanPrefs.read(context);
         config.width = streamWidth();
         config.height = HEIGHT;
         config.fps = prefs.fps;
-        config.bitrate = prefs.bitrateKbps;
-        config.meteredBitrate = prefs.bitrateKbps;
+        // Băng thông trong cài đặt tính cho mỗi màn
+        config.bitrate = prefs.bitrateKbps * preset;
+        config.meteredBitrate = config.bitrate;
         config.resolutionScaleFactor = 100;
         config.framePacingWarpFactor = 0;
 
@@ -60,6 +73,12 @@ public final class SpanSession {
         config.showOverlayZoomToggleButton = false;
         config.onscreenController = false;
         config.enableKeyboard = false;
+
+        // Chuột tương đối (giữ chuột): con trỏ do Windows vẽ trong hình nên đi liền qua 2 màn
+        config.enableMouseLocalCursor = false;
+        config.absoluteMouseMode = false;
+        // Android giữ phím Win cho riêng nó; Alt phải gửi sang làm phím Win (Alt phải + mũi tên = Win + mũi tên)
+        config.rightAltAsMeta = true;
 
         LimeLog.info("Span: preset " + preset + " -> " + config.width + "x" + config.height + "@" + config.fps
                 + ", " + config.bitrate + " kbps");

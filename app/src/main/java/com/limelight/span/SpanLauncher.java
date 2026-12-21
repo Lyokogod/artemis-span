@@ -6,6 +6,8 @@ import android.content.Context;
 import android.content.Intent;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.os.SystemClock;
 import android.view.Display;
 
@@ -61,6 +63,9 @@ public class SpanLauncher extends Activity {
             Game.instance.finish();
             SpanSession.markExit();
         }
+        if (SpanSecondaryActivity.current() != null) {
+            SpanSecondaryActivity.finishCurrent();
+        }
 
         SpinnerDialog spinner = SpinnerDialog.displayDialog(this,
                 getString(R.string.span_name), getString(R.string.span_preparing), true);
@@ -68,10 +73,10 @@ public class SpanLauncher extends Activity {
             closeOldSession(gameIntent);
             spinner.dismiss();
             runOnUiThread(() -> {
-                if (!isFinishing()) {
-                    launch(gameIntent);
+                if (isFinishing()) {
+                    return;
                 }
-                finish();
+                launch(gameIntent);
             });
         }, "SpanLauncher").start();
     }
@@ -116,25 +121,57 @@ public class SpanLauncher extends Activity {
         }
     }
 
+    /** Chờ màn phụ lên xong rồi mới mở Game, để Game là cửa sổ cuối cùng nhận focus (rủi ro S15). */
+    private static final long SECONDARY_HEAD_START_MS = 800;
+
     private void launch(Intent gameIntent) {
         // Đọc lại: có thể vừa rút màn trong lúc chờ
         List<Display> external = SpanDisplays.external(this);
         if (external.isEmpty()) {
             SpanGuard.report(this, getString(R.string.span_no_display));
+            finish();
             return;
         }
-        Display target = SpanDisplays.main(external, SpanPrefs.read(this));
+        SpanPrefs prefs = SpanPrefs.read(this);
+        boolean two = external.size() >= 2 && prefs.twoScreens;
+        Display target = two ? SpanDisplays.pair(external, prefs)[0] : SpanDisplays.main(external, prefs);
 
-        gameIntent.putExtra(SpanSession.EXTRA_PRESET, SpanSession.PRESET_ONE);
+        gameIntent.putExtra(SpanSession.EXTRA_PRESET, two ? SpanSession.PRESET_TWO : SpanSession.PRESET_ONE);
         gameIntent.putExtra(Game.EXTRA_DISPLAY_ID, target.getDisplayId());
         // Màn ảo của Apollo là điều kiện để có đúng độ phân giải yêu cầu
         gameIntent.putExtra(Game.EXTRA_VDISPLAY, true);
         gameIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
 
-        LimeLog.info("Span: " + external.size() + " external display(s), launching on " + target);
+        if (!two) {
+            LimeLog.info("Span: " + external.size() + " external display(s), one-screen preset on " + target);
+            startGame(gameIntent, target);
+            finish();
+            return;
+        }
+
+        Display right = SpanDisplays.pair(external, prefs)[1];
+        gameIntent.putExtra(SpanSession.EXTRA_RIGHT_DISPLAY, right.getDisplayId());
+        LimeLog.info("Span: two-screen preset, left " + target + ", right " + right);
+        try {
+            Intent secondary = new Intent(this, SpanSecondaryActivity.class)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_NO_ANIMATION);
+            startActivity(secondary, fullscreenOn(right));
+        } catch (RuntimeException e) {
+            SpanGuard.report(this, getString(R.string.span_launch_failed, String.valueOf(e.getMessage())));
+            finish();
+            return;
+        }
+        new Handler(Looper.getMainLooper()).postDelayed(() -> {
+            startGame(gameIntent, target);
+            finish();
+        }, SECONDARY_HEAD_START_MS);
+    }
+
+    private void startGame(Intent gameIntent, Display target) {
         try {
             startActivity(gameIntent, fullscreenOn(target));
         } catch (RuntimeException e) {
+            SpanSecondaryActivity.finishCurrent();
             SpanGuard.report(this, getString(R.string.span_launch_failed, String.valueOf(e.getMessage())));
         }
     }

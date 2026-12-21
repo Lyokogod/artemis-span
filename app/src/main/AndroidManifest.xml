@@ -169,6 +169,15 @@
             android:launchMode="singleInstance"
             android:taskAffinity=""
             android:theme="@style/SpanLauncherTheme"/>
+        <activity android:name=".span.SpanSecondaryActivity"
+            android:exported="false"
+            android:configChanges="mcc|mnc|locale|touchscreen|keyboard|keyboardHidden|navigation|screenLayout|fontScale|uiMode|orientation|screenSize|smallestScreenSize|layoutDirection|density"
+            android:excludeFromRecents="true"
+            android:launchMode="singleInstance"
+            android:taskAffinity="com.limelight.span.secondary"
+            android:resizeableActivity="true"
+            android:noHistory="false"
+            android:theme="@style/SpanSecondaryTheme"/>
         <activity
             android:name=".preferences.StreamSettings"
             android:resizeableActivity="true"

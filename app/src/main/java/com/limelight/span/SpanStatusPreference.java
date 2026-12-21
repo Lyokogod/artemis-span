@@ -18,6 +18,8 @@ public class SpanStatusPreference extends Preference {
     public CharSequence getSummary() {
         String last = SpanGuard.state(getContext()).getString("last_result",
                 getContext().getString(R.string.span_status_none));
-        return "v" + BuildConfig.VERSION_NAME + " · " + last;
+        String summary = SpanGuard.state(getContext()).getString("last_summary", null);
+        return "v" + BuildConfig.VERSION_NAME + " · " + last
+                + (summary != null ? "\n" + getContext().getString(R.string.span_summary, summary) : "");
     }
 }

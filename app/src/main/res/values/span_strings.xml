@@ -9,19 +9,31 @@
     <string name="span_wrong_display">ZUI mở app sai màn (cần %1$d, thực tế %2$d). Rút/cắm lại Wavlink rồi thử lại.</string>
     <string name="span_not_fullscreen">ZUI không cho toàn màn (màn %1$d, cửa sổ %2$s). Rút/cắm lại Wavlink rồi thử lại.</string>
     <string name="span_display_removed">Màn ngoài đã ngắt, phiên đã dừng.</string>
+    <string name="span_gl_failed">Không dựng được bộ vẽ 2 màn (OpenGL). Thử tắt "Trải 2 màn" trong cài đặt.</string>
+    <string name="span_left_prefix">Trái:</string>
+    <string name="span_right_prefix">Phải:</string>
+    <string name="span_right_missing">Phải: màn phụ không mở được [R0]</string>
+    <string name="span_summary">Phiên trước: %1$s</string>
+    <string name="span_diag_waiting">Đang chờ khung hình…</string>
+    <string name="span_hint_released">Chuột và bàn phím đang ở tablet. Bấm vào màn này để quay lại Windows (hoặc Ctrl+Alt+Shift+M).</string>
+    <string name="span_hint_unfocused">Bàn phím đang ở tablet. Bấm vào màn này để quay lại Windows.</string>
 
     <string name="span_status_title">Lần chạy gần nhất</string>
     <string name="span_status_none">chưa chạy lần nào</string>
     <string name="span_enable_title">Tự chạy trên màn ngoài</string>
     <string name="span_enable_summary">Có cắm màn ngoài thì mở Windows toàn màn trên đó, để trống màn tablet. Tắt để chạy như Artemis gốc.</string>
-    <string name="span_main_title">Màn chính</string>
-    <string name="span_main_summary">Hiện tại: %s. Nên chọn màn có thanh tác vụ của tablet.</string>
+    <string name="span_main_title">Thứ tự màn</string>
+    <string name="span_main_summary">Hiện tại: %s. Nếu nửa trái của Windows hiện ở màn bên phải (hoặc 1 màn mà hình ra nhầm màn), đổi mục này.</string>
+    <string name="span_two_title">Trải 2 màn</string>
+    <string name="span_two_summary">Cắm 2 màn thì Windows 3840×1080 trải qua cả hai. Tắt để chỉ dùng 1 màn. Alt phải = phím Win (Alt phải + mũi tên để dồn cửa sổ sang nửa trái/phải).</string>
+    <string name="span_diag_title">Hiện số đo</string>
+    <string name="span_diag_summary">Góc dưới phải mỗi màn: số khung/giây, thời gian vẽ, tỉ lệ khung bị bỏ.</string>
     <string name="span_fps_title">Số khung hình mỗi giây</string>
-    <string name="span_bitrate_title">Băng thông</string>
+    <string name="span_bitrate_title">Băng thông mỗi màn</string>
 
     <string-array name="span_main_names">
-        <item>Trái</item>
-        <item>Phải</item>
+        <item>Bình thường</item>
+        <item>Đảo trái ↔ phải</item>
     </string-array>
     <string-array name="span_main_values" translatable="false">
         <item>left</item>
@@ -47,4 +59,5 @@
     </string-array>
 
     <style name="SpanLauncherTheme" parent="@android:style/Theme.Translucent.NoTitleBar" />
+    <style name="SpanSecondaryTheme" parent="@android:style/Theme.Black.NoTitleBar.Fullscreen" />
 </resources>
